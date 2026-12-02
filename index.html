@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>⭐별별별⭐ 눈치싸움🙄</title>
+<title>별별별 눈치싸움</title>
 <style>
   :root {
     --bg:#070b1c; --ink:#e8ecff; --mut:#9aa6d0; --line:#26305e;
@@ -684,31 +684,31 @@ function render() {
 function renderJoin() {
   $.innerHTML = `
     <div class="hero">
-      <h1>별별별 눈치싸움</h1>
-      <p class="mut" style="margin:0">별의 색과 표면온도를 떠올리며 카드를 내는 14라운드 눈치싸움</p>
+      <h1>⭐별별별⭐ 눈치싸움🙄</h1>
+      <p class="mut" style="margin:0">별의 표면온도와 색을 떠올리며 카드를 내는 14라운드 눈치싸움</p>
     </div>
     <div class="panel">
       <h2>게임 방법</h2>
       <ul class="rules-list">
         <li><b>총 14라운드</b> 동안 매번 미션이 뜨고, <b>20초</b> 안에 별 카드를 한 장씩 골라 동시에 냅니다.</li>
-        <li><b>+미션</b>은 가장 뜨거운(푸른) 별을 낸 사람이 점수를 얻고, <b>−미션</b>은 가장 차가운(붉은) 별을 낸 사람이 점수를 잃습니다.</li>
-        <li>같은 색을 낸 사람은 <b>모두 무효</b>이며, 모두 무효면 점수가 <b>같은 부호의 다음 미션으로 이월</b>됩니다.</li>
+        <li><b>+미션</b>은 가장 뜨거운 별을 낸 사람이 점수를 얻고, <b>−미션</b>은 가장 차가운 별을 낸 사람이 점수를 잃습니다.</li>
+        <li>같은 색깔의 카드는 <b>무효</b>가 되며, 모두 무효가 된 라운드는 점수가 <b>같은 부호의 다음 미션으로 이월</b>됩니다.</li>
         <li>색별 카드 <b>2장씩 총 14장</b>으로 끝까지 승부합니다.</li>
       </ul>
-      <button class="ghost" data-act="study">✦ 별 공부하기</button>
+      <button class="ghost" data-act="study">✦ 별별 별 공부하기✒️</button>
     </div>
     <div class="two-col">
       <div class="panel" style="display:flex;flex-direction:column;justify-content:space-between">
         <div>
           <h2>방 만들기</h2>
-          <p class="mut" style="margin:0 0 12px">4자리 방 코드를 새로 만들고 방장이 됩니다. 입장 후 이모티콘을 고를 수 있어요.</p>
+          <p class="mut" style="margin:0 0 12px">4자리 방 코드가 자동으로 만들어 지고 방장이 됩니다.</p>
         </div>
         <div><button data-act="create">✦ 방 만들기</button></div>
       </div>
       <div class="panel" style="display:flex;flex-direction:column;justify-content:space-between">
         <div>
           <h2>방 코드로 입장</h2>
-          <p class="mut" style="margin:0 0 12px">참여할 방의 4자리 숫자를 입력하세요. 입장 후 이모티콘을 고를 수 있어요.</p>
+          <p class="mut" style="margin:0 0 12px">참여할 방의 4자리 숫자를 입력하세요.</p>
         </div>
         <div class="row" style="align-items:center">
           <div class="codebox">
@@ -729,7 +729,7 @@ function renderLobby() {
   $.innerHTML = `
     <div class="hero">
       <h1>대기실</h1>
-      <p class="mut" style="margin:0">방 코드를 확인하고 이모티콘을 골라 보세요. 빈 자리는 시작 시 컴퓨터가 채웁니다.</p>
+      <p class="mut" style="margin:0">방 코드를 확인하고 나의 캐릭터를 골라 보세요. 빈 자리는 시작 시 컴퓨터가 채웁니다.</p>
     </div>
     <div class="panel">
       <div class="lobby-top">
@@ -747,7 +747,7 @@ function renderLobby() {
         </div>
       </div>
       <div class="my-emo-box">
-        <span>선택한 내 이모티콘</span>
+        <span>선택한 내 캐릭터</span>
         <span class="my-emo-badge">${my}</span>
       </div>
       <div class="emos">
@@ -756,8 +756,8 @@ function renderLobby() {
     </div>
     <div class="row" style="align-items:center">
       ${host ? `<button data-act="start">시작하기</button>` : `<span class="mut">방장이 시작하길 기다려요.</span>`}
-      <button class="ghost" data-act="study">별 공부하기</button>
-      <button class="ghost" data-act="leave">나가기</button>
+      <button class="ghost" data-act="study">눈치껏 별 공부하기</button>
+      <button class="ghost" data-act="leave">방 나가기</button>
     </div>
   `;
 }
