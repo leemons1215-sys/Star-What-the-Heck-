@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>별 눈치싸움</title>
+<style>
+  :root { --bg:#070b1c; --ink:#e8ecff; --mut:#9aa6d0; --line:#26305e; --card:#0b1233; --acc:#5b8cff; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); line-height:1.5;
+    font-family:"Pretendard","Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif; }
+  #app { max-width:760px; margin:0 auto; padding:18px 14px 48px; }
+  h1 { font-size:26px; margin:6px 0 4px; font-weight:800; }
+  h2 { font-size:18px; margin:0 0 8px; }
+  .mut { color:var(--mut); }
+  .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+  button, input { font:inherit; }
+  button { cursor:pointer; border:0; border-radius:12px; padding:12px 20px; font-weight:700; background:var(--acc); color:#06102e; }
+  button.ghost { background:#141c3d; color:var(--ink); }
+  button:disabled { opacity:.4; cursor:default; }
+  button:focus-visible, input:focus-visible { outline:2px solid #fff; outline-offset:2px; }
+  input { background:#0e1636; border:2px solid var(--line); color:var(--ink); border-radius:12px; padding:11px 14px; width:140px; font-size:20px; letter-spacing:.2em; text-align:center; }
+  .panel { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:16px; margin-bottom:14px; }
+  .code { font-size:44px; font-weight:800; letter-spacing:.18em; }
+  .plist { display:grid; grid-template-columns:repeat(2,1fr); gap:8px; margin:12px 0; }
+  .plist div { background:#101a40; border-radius:10px; padding:10px 12px; }
+  .plist .off { color:var(--mut); }
+
+  .top { display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:10px; }
+  .scores { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin-bottom:12px; }
+  .scores div { background:#101a40; border-radius:10px; padding:6px 8px; text-align:center; font-size:13px; }
+  .scores b { display:block; font-size:18px; }
+  .scores .me { outline:2px solid var(--acc); }
+  .mission { display:flex; align-items:center; gap:14px; padding:12px 16px; border-radius:16px; margin-bottom:12px; border:2px solid; }
+  .mission.p { border-color:#F4D03F; background:#1a1a10; }
+  .mission.n { border-color:#5B8CFF; background:#10183a; }
+  .mv { font-size:40px; font-weight:800; min-width:72px; text-align:center; }
+  .mission small { color:var(--mut); display:block; }
+  .board { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin-bottom:14px; }
+  .seat { text-align:center; font-size:13px; }
+  .seat .nm { margin-bottom:4px; font-weight:700; }
+  .seat .empty { aspect-ratio:3/4; display:flex; align-items:center; justify-content:center; border:2px dashed var(--line); border-radius:12px; color:var(--mut); padding:4px; }
+  .flip { perspective:700px; aspect-ratio:3/4; }
+  .flip-in { position:relative; width:100%; height:100%; transition:transform .7s; transform-style:preserve-3d; }
+  .flip.on .flip-in { transform:rotateY(180deg); }
+  .face { position:absolute; inset:0; backface-visibility:hidden; border-radius:12px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; padding:4px; }
+  .face.back { border:5px solid transparent;
+    background:linear-gradient(180deg,#0b1233,#060a1a) padding-box, conic-gradient(#E5483B,#F28C28,#F4D03F,#FFF1B8,#F4F6F8,#BFD9FF,#5B8CFF,#E5483B) border-box; }
+  .face.front { transform:rotateY(180deg); border:5px solid var(--c); background:linear-gradient(180deg,#0b1233,#060a1a); }
+  .face.front small { font-size:11px; color:#aeb8e0; line-height:1.3; }
+  .face.front.dim { opacity:.45; }
+  .dot { width:14px; height:14px; border-radius:50%; background:#fff; box-shadow:0 0 14px 4px #9cb8ff; }
+  .orb { width:46%; aspect-ratio:1; border-radius:50%;
+    background:radial-gradient(circle at 42% 38%, var(--core), var(--mid) 55%, var(--edge)); box-shadow:0 0 16px 4px var(--glow); }
+  .tag { font-size:11px; background:#3a2030; color:#ffb3c0; border-radius:8px; padding:0 6px; }
+  .win { outline:3px solid #fff; outline-offset:2px; border-radius:14px; }
+  .sc { margin-top:4px; color:var(--mut); }
+  .result { text-align:center; font-weight:700; margin:0 0 12px; min-height:1.5em; }
+  .rack { display:grid; grid-template-columns:repeat(7,1fr); gap:6px; margin-bottom:12px; }
+  .tile { position:relative; aspect-ratio:3/4; border:5px solid var(--c); border-radius:12px; background:linear-gradient(180deg,#0b1233,#060a1a);
+    color:var(--ink); padding:2px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; font-size:13px; }
+  .tile.sel { transform:translateY(-8px); box-shadow:0 8px 18px -6px var(--c); }
+  .tile .cnt { position:absolute; top:-8px; right:-6px; background:#e8ecff; color:#0a1030; border-radius:999px; font-size:11px; padding:0 6px; }
+  .tile:disabled { opacity:.3; }
+  .toast { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); background:#e8ecff; color:#0a1030; padding:10px 16px; border-radius:12px; font-weight:700; display:none; z-index:9; }
+  .rank div { display:flex; justify-content:space-between; padding:8px 12px; background:#101a40; border-radius:10px; margin-bottom:6px; }
+  @media (max-width:520px) { .rack { grid-template-columns:repeat(4,1fr); } .mv { font-size:32px; min-width:56px; } .code { font-size:36px; } }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div class="toast" id="toast" role="status"></div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import { getDatabase, ref, get, set, update, remove, onValue, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
+
+const app = initializeApp({
+  apiKey: "AIzaSyAU8NXfBk32UA7DhambCxQBDhXpHVoto-s",
+  authDomain: "star-what-the-heck.firebaseapp.com",
+  databaseURL: "https://star-what-the-heck-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "star-what-the-heck",
+  storageBucket: "star-what-the-heck.firebasestorage.app",
+  messagingSenderId: "895605643722",
+  appId: "1:895605643722:web:22a5809529b989d3795733"
+});
+const auth = getAuth(app), db = getDatabase(app);
+
+// 색 1(적) ~ 7(청): 값이 클수록 뜨거운 별
+const COLORS = [null,
+  { n:"적",   c:"#E5483B", core:"#ffb08a", mid:"#ff6a3d", edge:"#8f1d12", stars:[["베텔게우스","약 3,700K"],["안타레스","약 3,700K"]] },
+  { n:"주황", c:"#F28C28", core:"#ffd2a0", mid:"#ff9a4a", edge:"#9c4a10", stars:[["아르크투루스","약 4,300K"],["알데바란","약 3,900K"]] },
+  { n:"황",   c:"#F4D03F", core:"#fff3c4", mid:"#ffd24f", edge:"#b87a00", stars:[["태양","약 5,770K"],["카펠라","약 5,000~5,700K"]] },
+  { n:"황백", c:"#FFF1B8", core:"#ffffff", mid:"#fff0b8", edge:"#c9a24a", stars:[["프로키온","약 6,500K"],["카노푸스","약 7,000~7,500K"]] },
+  { n:"백",   c:"#F4F6F8", core:"#ffffff", mid:"#eef3ff", edge:"#9fb2d8", stars:[["시리우스 A","약 9,900K"],["베가","약 9,500K"]] },
+  { n:"청백", c:"#BFD9FF", core:"#ffffff", mid:"#cfe0ff", edge:"#5f86d6", stars:[["리겔","약 11,000~12,000K"],["스피카","약 25,000K"]] },
+  { n:"청",   c:"#5B8CFF", core:"#f0f6ff", mid:"#8fb2ff", edge:"#2c4fc4", stars:[["나오스","약 40,000K"],["제타 오피우키","약 34,000K"]] }
+];
+const SL = [1, 2, 3, 4];
+const $ = document.getElementById("app");
+const S = { uid:null, code:null, slot:null, meta:null, pl:{}, sub:{}, rev:{}, sec:{}, rs:{}, px:{}, off:0, sel:null,
+            shown:0, animFor:-1, unsub:[], loaded:new Set(), first:true, busy:new Set(), timer:null };
+
+function msg(t) {
+  const el = document.getElementById("toast");
+  el.textContent = t; el.style.display = "block";
+  clearTimeout(msg.t); msg.t = setTimeout(() => (el.style.display = "none"), 3200);
+}
+const done = () => { let n = 0; while (n < 14 && S.rev[n] && SL.every(s => S.rev[n][s] != null)) n++; return n; };
+const usedCnt = (s, upto) => { const c = {}; for (let r = 0; r < upto; r++) { const v = S.rev[r] && S.rev[r][s]; if (v) c[v] = (c[v] || 0) + 1; } return c; };
+const BOT_MS = 45000; // database.rules.json의 45000과 반드시 같아야 함
+const isBot = s => !!(S.pl[s] && (S.pl[s].uid === "npc" || S.px[s]));
+const orb = c => `style="--core:${c.core};--mid:${c.mid};--edge:${c.edge};--glow:${c.mid}"`;
+
+// 점수 계산: 같은 색은 무효, 모두 무효면 같은 종류의 다음 미션으로 이월
+function resolve(n) {
+  const carry = { p:0, n:0 }, score = { 1:0, 2:0, 3:0, 4:0 }, res = [];
+  for (let r = 0; r < n; r++) {
+    const m = S.meta.missions[r], k = m > 0 ? "p" : "n", val = m + carry[k], cols = S.rev[r], cnt = {};
+    SL.forEach(s => (cnt[cols[s]] = (cnt[cols[s]] || 0) + 1));
+    const u = SL.filter(s => cnt[cols[s]] === 1);
+    let w = null;
+    if (u.length) { w = u.reduce((a, b) => ((k === "p" ? cols[b] > cols[a] : cols[b] < cols[a]) ? b : a)); score[w] += val; carry[k] = 0; }
+    else carry[k] = val;
+    res.push({ m, k, val, w, cols, cnt });
+  }
+  return { score, res, carry };
+}
+
+// ---------- 방 만들기 / 입장 ----------
+async function createRoom() {
+  for (let i = 0; i < 8; i++) {
+    const code = String(1000 + Math.floor(Math.random() * 9000));
+    try {
+      await set(ref(db, `rooms/${code}`), { meta:{ host:S.uid, phase:"lobby", createdAt:serverTimestamp() }, players:{ 1:{ uid:S.uid, name:"플레이어1" } } });
+      return enter(code, 1);
+    } catch (e) {}
+  }
+  msg("방을 만들지 못했어요. 다시 눌러 주세요.");
+}
+async function joinRoom(code, quiet) {
+  const say = t => { if (!quiet) msg(t); };
+  code = String(code).trim();
+  if (!/^\d{4}$/.test(code)) return say("방 코드는 숫자 4자리예요.");
+  try {
+    const m = await get(ref(db, `rooms/${code}/meta`));
+    if (!m.exists()) return say("방을 찾을 수 없어요.");
+    const p = (await get(ref(db, `rooms/${code}/players`))).val() || {};
+    let mine = SL.find(s => p[s] && p[s].uid === S.uid);
+    if (!mine) {
+      if (m.val().phase !== "lobby") return say("이미 시작된 방이에요.");
+      for (const s of SL.filter(s => !p[s])) {
+        try { await set(ref(db, `rooms/${code}/players/${s}`), { uid:S.uid, name:`플레이어${s}` }); mine = s; break; } catch (e) {}
+      }
+      if (!mine) return say("자리가 모두 찼어요.");
+    }
+    enter(code, mine);
+  } catch (e) { say("입장하지 못했어요. 잠시 뒤 다시 시도해 주세요."); }
+}
+function enter(code, slot) {
+  S.code = code; S.slot = slot; S.loaded = new Set(); S.first = true; S.sel = null; S.animFor = -1;
+  try { localStorage.setItem("starRoom", code); } catch (e) {}
+  const on = (name, path, f) => S.unsub.push(onValue(ref(db, `rooms/${code}/${path}`),
+    sn => { f(sn.val()); S.loaded.add(name); tick(); }, () => { msg("방 정보를 읽지 못했어요."); leave(); }));
+  on("meta", "meta", v => (S.meta = v));
+  on("pl", "players", v => (S.pl = v || {}));
+  on("sub", "sub", v => (S.sub = v || {}));
+  on("rev", "rev", v => (S.rev = v || {}));
+  on("sec", `sec/${slot}`, v => (S.sec = v || {}));
+  on("rs", "rs", v => (S.rs = v || {}));
+  on("px", "px", v => (S.px = v || {}));
+}
+function leave() {
+  const code = S.code, slot = S.slot, m = S.meta, pl = S.pl, uid = S.uid;
+  S.unsub.forEach(f => f()); S.unsub = []; clearTimeout(S.timer); S.timer = null;
+  Object.assign(S, { code:null, slot:null, meta:null, pl:{}, sub:{}, rev:{}, sec:{}, rs:{}, px:{}, sel:null, shown:0, busy:new Set() });
+  try { localStorage.removeItem("starRoom"); } catch (e) {}
+  render();
+  // 대기실에서 나가면 슬롯을 비우고, 방장이면 다른 사람에게 넘기거나 방을 닫는다
+  if (code && slot && m && m.phase === "lobby") (async () => {
+    try {
+      const other = SL.find(x => x !== slot && pl[x] && pl[x].uid !== "npc");
+      if (m.host === uid && other) await set(ref(db, `rooms/${code}/meta/host`), pl[other].uid);
+      await remove(ref(db, `rooms/${code}/players/${slot}`));
+      if (m.host === uid && !other) await remove(ref(db, `rooms/${code}/meta`));
+    } catch (e) {}
+  })();
+}
+async function start() {
+  let n = 0;
+  try {
+    for (const s of SL.filter(s => !S.pl[s])) { n++; await set(ref(db, `rooms/${S.code}/players/${s}`), { uid:"npc", name:`컴퓨터${n}` }); }
+    const ms = [1,2,3,4,5,6,7,8,-1,-2,-3,-4,-5,-6];
+    for (let i = ms.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [ms[i], ms[j]] = [ms[j], ms[i]]; }
+    await update(ref(db, `rooms/${S.code}/meta`), { phase:"play", missions:ms });
+  } catch (e) { msg("시작하지 못했어요. 다시 눌러 주세요."); }
+}
+async function submit() {
+  const cur = done();
+  if (S.sel == null || S.sec[cur] != null || S.px[S.slot]) return;
+  const c = S.sel;
+  try {
+    // 카드 장부(used): 색마다 2칸, 한 번 쓰면 수정 불가 → 규칙이 3장째를 막는다
+    const first = (usedCnt(S.slot, cur)[c] || 0) + 1;
+    for (const k of [first, 3 - first]) { try { await set(ref(db, `rooms/${S.code}/used/${S.slot}/${c}/${k}`), String(cur)); break; } catch (e) {} }
+    await set(ref(db, `rooms/${S.code}/sec/${S.slot}/${cur}`), c);
+    await set(ref(db, `rooms/${S.code}/sub/${cur}/${S.slot}`), true);
+  } catch (e) { msg("카드를 내지 못했어요."); }
+}
+
+// ---------- NPC와 공개 처리 (방에 있는 아무 학생 화면이나 처리) ----------
+function drive() {
+  if (!S.meta || S.meta.phase !== "play") return;
+  const cur = done();
+  if (cur >= 14 || S.shown < cur) return;
+  const subs = S.sub[cur] || {};
+  SL.filter(s => isBot(s)).forEach(s => {
+    const k = `s${cur}_${s}`;
+    if (!subs[s] && !S.busy.has(k)) {
+      S.busy.add(k);
+      setTimeout(() => set(ref(db, `rooms/${S.code}/sub/${cur}/${s}`), true).catch(() => {}), 1200 + Math.random() * 2800);
+    }
+  });
+  // 라운드 시작 시각 기록 → 제한 시간이 지나도 안 낸 사람 자리는 컴퓨터가 대행
+  const t0 = S.rs[cur];
+  if (!t0) { if (!S.busy.has("rs" + cur)) { S.busy.add("rs" + cur); set(ref(db, `rooms/${S.code}/rs/${cur}`), serverTimestamp()).catch(() => {}); } }
+  else if (Date.now() + S.off > t0 + BOT_MS) SL.forEach(s => {
+    const k = `x${cur}_${s}`;
+    if (S.pl[s] && S.pl[s].uid !== "npc" && s !== S.slot && !S.px[s] && !subs[s] && !S.busy.has(k)) {
+      S.busy.add(k); set(ref(db, `rooms/${S.code}/px/${s}/${cur}`), true).catch(() => {});
+    }
+  });
+  if (!SL.every(s => subs[s])) return;
+  const rv = S.rev[cur] || {};
+  SL.forEach(s => {
+    const k = `r${cur}_${s}`, p = S.pl[s];
+    if (rv[s] != null || S.busy.has(k) || !p) return;
+    let v = null;
+    if (s === S.slot && !S.px[s]) v = S.sec[cur];
+    else if (isBot(s)) {
+      const u = usedCnt(s, cur), pool = [];
+      for (let c = 1; c <= 7; c++) for (let i = 0; i < 2 - (u[c] || 0); i++) pool.push(c);
+      v = pool[Math.floor(Math.random() * pool.length)];
+    }
+    if (v) { S.busy.add(k); setTimeout(() => set(ref(db, `rooms/${S.code}/rev/${cur}/${s}`), v).catch(() => S.busy.delete(k)), Math.random() * 500); }
+  });
+}
+function tick() {
+  if (S.loaded.size < 7) return;
+  if (S.first) { S.shown = done(); S.first = false; }
+  drive();
+  if (S.shown < done() && !S.timer) S.timer = setTimeout(() => { S.timer = null; S.shown++; tick(); }, 4500);
+  render();
+}
+
+// ---------- 화면 ----------
+function render() {
+  if (!S.code) return renderJoin();
+  if (!S.meta || S.loaded.size < 7) { $.innerHTML = `<p class="mut">불러오는 중…</p>`; return; }
+  if (S.meta.phase === "lobby") return renderLobby();
+  renderGame();
+}
+function renderJoin() {
+  $.innerHTML = `<h1>별 눈치싸움</h1><p class="mut">별의 색과 온도를 떠올리며 카드를 내요.</p>
+    <div class="panel"><h2>새 방</h2><button data-act="create">방 만들기</button></div>
+    <div class="panel"><h2>방 코드로 입장</h2><div class="row">
+      <input id="codeIn" inputmode="numeric" maxlength="4" placeholder="0000" aria-label="방 코드">
+      <button data-act="join">입장</button></div></div>`;
+}
+function renderLobby() {
+  const host = S.meta.host === S.uid;
+  $.innerHTML = `<h1>대기실</h1><p class="mut">친구들에게 방 코드를 알려 주세요.</p>
+    <div class="panel"><div class="code">${S.code}</div>
+      <div class="plist">${SL.map(s => S.pl[s] ? `<div>${S.pl[s].name}${s === S.slot ? " (나)" : ""}</div>` : `<div class="off">대기 중</div>`).join("")}</div>
+      <p class="mut">빈 자리는 시작하면 컴퓨터가 채워요.</p>
+      <div class="row">${host ? `<button data-act="start">시작하기</button>` : `<span class="mut">방장이 시작하길 기다려요.</span>`}
+      <button class="ghost" data-act="leave">나가기</button></div></div>`;
+}
+function renderGame() {
+  const n = done(), reveal = S.shown < n;
+  if (S.shown >= 14) return renderEnd();
+  const r = reveal ? S.shown : n;
+  const { score, res, carry } = resolve(reveal ? S.shown + 1 : n);
+  const m = S.meta.missions[r], k = m > 0 ? "p" : "n";
+  const val = reveal ? res[r].val : m + carry[k], R = reveal ? res[r] : null;
+
+  const scoreHtml = SL.map(s => `<div class="${s === S.slot ? "me" : ""}">${S.pl[s].name}<b>${score[s]}</b></div>`).join("");
+  const mission = `<div class="mission ${k}"><div class="mv">${val > 0 ? "+" : "−"}${Math.abs(val)}</div>
+    <div><b>${k === "p" ? "가장 뜨거운 별을 낸 사람이 점수를 얻어요" : "가장 차가운 별을 낸 사람이 점수를 잃어요"}</b>
+    <small>같은 색을 낸 사람은 모두 무효예요${!reveal && val !== m ? " (이월 포함)" : ""}</small></div></div>`;
+
+  const animate = reveal && S.animFor !== r;
+  const seats = SL.map(s => {
+    const nm = `<div class="nm">${S.pl[s].name}${s === S.slot ? " (나)" : ""}${S.px[s] ? ` <span class="tag">대행</span>` : ""}</div>`;
+    if (reveal) {
+      const c = COLORS[R.cols[s]], idx = Math.min(1, usedCnt(s, r)[R.cols[s]] || 0), st = c.stars[idx], dup = R.cnt[R.cols[s]] > 1;
+      return `<div class="seat">${nm}<div class="flip ${animate ? "" : "on"} ${R.w === s ? "win" : ""}"><div class="flip-in">
+        <div class="face back"><div class="dot"></div></div>
+        <div class="face front ${dup ? "dim" : ""}" style="--c:${c.c}"><div class="orb" ${orb(c)}></div><b>${c.n}</b><small>${st[0]}</small><small>${st[1]}</small>${dup ? `<span class="tag">무효</span>` : ""}</div>
+      </div></div></div>`;
+    }
+    const sub = (S.sub[r] || {})[s];
+    if (!sub) return `<div class="seat">${nm}<div class="empty">${isBot(s) ? "고민 중…" : s === S.slot ? "카드를 골라요" : "고르는 중…"}</div></div>`;
+    return `<div class="seat">${nm}<div class="flip"><div class="flip-in"><div class="face back"><div class="dot"></div></div></div></div></div>`;
+  }).join("");
+
+  let resultTxt = "&nbsp;";
+  if (reveal) resultTxt = R.w ? `${S.pl[R.w].name}가 ${R.val > 0 ? "+" : "−"}${Math.abs(R.val)}점!` : `모두 같은 색이라 점수가 다음 ${R.k === "p" ? "보너스" : "페널티"} 카드로 이월돼요`;
+  else if (S.px[S.slot]) resultTxt = "자리를 비워서 컴퓨터가 대신 플레이 중이에요. 관전만 할 수 있어요";
+  else if (S.sec[n] != null) resultTxt = "카드를 냈어요. 다른 사람을 기다려요";
+
+  const u = usedCnt(S.slot, n), mySec = S.sec[n];
+  const rack = [1,2,3,4,5,6,7].map(c => {
+    const C = COLORS[c], left = 2 - (u[c] || 0), sel = (mySec != null ? mySec : S.sel) === c;
+    return `<button class="tile ${sel ? "sel" : ""}" data-c="${c}" style="--c:${C.c}" ${left <= 0 || mySec != null || reveal || S.px[S.slot] ? "disabled" : ""} aria-label="${C.n} ${left}장 남음">
+      <span class="cnt">×${left}</span><div class="orb" ${orb(C)}></div><b>${C.n}</b></button>`;
+  }).join("");
+
+  $.innerHTML = `<div class="top"><h2>라운드 ${r + 1} / 14</h2><button class="ghost" data-act="leave">나가기</button></div>
+    <div class="scores">${scoreHtml}</div>${mission}<div class="board">${seats}</div>
+    <p class="result">${resultTxt}</p><div class="rack">${rack}</div>
+    <button data-act="submit" ${S.sel == null || mySec != null || reveal || S.px[S.slot] ? "disabled" : ""}>카드 내기</button>`;
+
+  if (animate) { S.animFor = r; setTimeout(() => document.querySelectorAll(".flip").forEach(e => e.classList.add("on")), 80); }
+}
+function renderEnd() {
+  const { score } = resolve(14), order = SL.slice().sort((a, b) => score[b] - score[a]), top = score[order[0]];
+  $.innerHTML = `<h1>게임 끝!</h1><p class="mut">${order.filter(s => score[s] === top).map(s => S.pl[s].name).join(", ")} 승리</p>
+    <div class="panel rank">${order.map((s, i) => `<div><span>${i + 1}위 ${S.pl[s].name}${s === S.slot ? " (나)" : ""}</span><b>${score[s]}점</b></div>`).join("")}</div>
+    <button data-act="leave">처음으로</button>`;
+}
+
+// ---------- 이벤트 ----------
+$.addEventListener("click", e => {
+  const t = e.target.closest("[data-act],[data-c]");
+  if (!t) return;
+  if (t.dataset.c) { S.sel = +t.dataset.c; render(); return; }
+  const a = t.dataset.act;
+  if (a === "create") createRoom();
+  else if (a === "join") joinRoom(document.getElementById("codeIn").value);
+  else if (a === "start") start();
+  else if (a === "submit") submit();
+  else if (a === "leave") leave();
+});
+
+onValue(ref(db, ".info/serverTimeOffset"), sn => { S.off = sn.val() || 0; });
+setInterval(() => { if (S.loaded.size >= 7) drive(); }, 5000); // 이벤트가 없어도 제한 시간 검사
+$.innerHTML = `<p class="mut">접속 중…</p>`;
+signInAnonymously(auth).then(cred => {
+  S.uid = cred.user.uid;
+  let saved = null;
+  try { saved = localStorage.getItem("starRoom"); } catch (e) {}
+  if (saved) joinRoom(saved, true).then(() => { if (!S.code) render(); }); else render();
+}).catch(() => { $.innerHTML = `<p>접속하지 못했어요. 인터넷 연결과 Firebase의 익명 로그인 설정을 확인해 주세요.</p>`; });
+</script>
+</body>
+</html>
