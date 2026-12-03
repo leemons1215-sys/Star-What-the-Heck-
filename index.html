@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>⭐별별별⭐ 눈치싸움🙄</title>
+<title>⭐별별별⭐ 눈치게임🙄</title>
 <style>
   :root {
     --bg:#070b1c; --ink:#e8ecff; --mut:#9aa6d0; --line:#26305e;
@@ -237,30 +237,41 @@
     .top { padding-right:0; padding-top:26px; }
   }
 
-  /* 별 공부하기 다이얼로그 */
+  /* 별 공부하기 다이얼로그 (모바일 최적화) */
   dialog {
     background:#0b1233; color:var(--ink); border:1px solid var(--line);
-    border-radius:18px; width:min(1040px,95vw); max-height:90vh; padding:20px 22px;
+    border-radius:18px; width:min(1040px,95vw); max-height:88dvh;
+    overflow-y:auto; overflow-x:hidden; padding:20px 22px;
   }
   dialog::backdrop { background:rgba(2,4,20,.8); backdrop-filter:blur(3px); }
-  .dlgh { display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; }
+  .dlgh {
+    display:flex; justify-content:space-between; align-items:center;
+    gap:10px; margin-bottom:12px; position:sticky; top:-20px; z-index:2;
+    background:#0b1233; padding:4px 0 10px; border-bottom:1px solid rgba(154,166,208,.14);
+  }
   .temp-arrow-box {
     background:#101a40; border:1px solid rgba(154,166,208,.22); border-radius:14px;
-    padding:14px 16px; margin:14px 0 18px;
+    padding:14px 14px; margin:12px 0 16px;
   }
   .temp-colors {
-    display:grid; grid-template-columns:repeat(7,1fr); gap:8px; text-align:center; margin-bottom:12px;
+    display:grid; grid-template-columns:repeat(7, minmax(0, 1fr));
+    gap:8px; text-align:center; margin-bottom:12px;
   }
-  @media (max-width:680px) { .temp-colors { grid-template-columns:repeat(4,1fr); } }
-  .tc-item { background:#090f29; border-radius:10px; padding:8px 6px; font-size:12px; }
-  .tc-orb { width:24px; height:24px; border-radius:50%; margin:0 auto 5px; border:2px solid rgba(255,255,255,.25); }
+  .tc-item {
+    background:#090f29; border-radius:10px; padding:8px 6px;
+    font-size:12px; min-width:0; overflow-wrap:anywhere;
+  }
+  .tc-orb {
+    width:24px; height:24px; border-radius:50%;
+    margin:0 auto 5px; border:2px solid rgba(255,255,255,.25);
+  }
   .arrow-bar {
     display:flex; align-items:center; justify-content:space-between; gap:10px;
     font-weight:800; font-size:13px; color:#e8ecff;
   }
   .arrow-line {
     flex:1; height:2px; background:linear-gradient(90deg,#5B8CFF,#F4F6F8,#E5483B);
-    position:relative; margin:0 4px;
+    position:relative; margin:0 4px; min-width:24px;
   }
   .arrow-line::before {
     content:"◀"; position:absolute; left:-8px; top:50%; transform:translateY(-50%); color:#5B8CFF; font-size:12px;
@@ -268,18 +279,48 @@
   .arrow-line::after {
     content:"▶"; position:absolute; right:-8px; top:50%; transform:translateY(-50%); color:#E5483B; font-size:12px;
   }
-  .cards2 { display:grid; grid-template-columns:repeat(7,1fr); gap:10px; margin:12px 0 16px; }
-  @media (max-width:900px) { .cards2 { grid-template-columns:repeat(4,1fr); } }
-  @media (max-width:520px) { .cards2 { grid-template-columns:repeat(2,1fr); } }
-  .sc2 {
-    border:3px solid var(--c); border-radius:12px;
-    background:linear-gradient(180deg,#0b1233,#060a1a); padding:10px 6px; text-align:center;
-    display:flex; flex-direction:column; align-items:center; gap:4px;
+
+  .cards2 {
+    display:grid; grid-template-columns:repeat(7, minmax(0, 1fr));
+    gap:10px; margin:12px 0 8px;
   }
-  .sc2 b { font-size:15px; }
-  .sc2 em { font-style:normal; color:var(--mut); font-size:11px; }
-  .sc2 strong { font-size:13px; color:#fff; }
+  .sc2 {
+    border:3px solid var(--c); border-radius:12px; min-width:0;
+    background:linear-gradient(180deg,#0b1233,#060a1a); padding:10px 7px; text-align:center;
+    display:flex; flex-direction:column; align-items:center; gap:4px;
+    overflow-wrap:anywhere;
+  }
+  .sc2 b { font-size:14.5px; line-height:1.25; }
+  .sc2 em { font-style:normal; color:var(--mut); font-size:11px; line-height:1.25; }
+  .sc2 strong { font-size:13px; color:#fff; line-height:1.25; }
   .sc2 small { font-size:11px; color:#cfd7f5; line-height:1.35; }
+
+  @media (max-width:960px) {
+    .cards2 { grid-template-columns:repeat(4, minmax(0, 1fr)); }
+  }
+  @media (max-width:640px) {
+    dialog {
+      width:96vw; max-height:88dvh; padding:14px 12px; border-radius:14px;
+    }
+    .dlgh { top:-14px; padding:2px 0 8px; }
+    .dlgh h2 { font-size:15.5px; margin:0; }
+    .temp-arrow-box { padding:10px; margin:10px 0 12px; }
+    .temp-colors {
+      grid-template-columns:repeat(4, minmax(0, 1fr));
+      gap:6px; margin-bottom:10px;
+    }
+    .tc-item { padding:7px 4px; font-size:11px; }
+    .arrow-bar {
+      flex-direction:column; gap:4px; font-size:12px; text-align:center;
+    }
+    .arrow-line { display:none; }
+    .cards2 {
+      grid-template-columns:repeat(2, minmax(0, 1fr));
+      gap:8px;
+    }
+    .sc2 { padding:9px 6px; gap:3px; border-width:2.5px; }
+    .sc2 b { font-size:13.5px; }
+    .sc2 small { font-size:10.5px; }
 
   .toast {
     position:fixed; left:50%; bottom:20px; transform:translateX(-50%);
@@ -305,6 +346,32 @@
     -webkit-background-clip:text; background-clip:text; color:transparent;
     filter:drop-shadow(0 0 12px rgba(140,170,255,.45));
   }
+
+.study-fold-btn {
+    display:none; width:100%; justify-content:space-between; align-items:center;
+    margin:10px 0 8px; padding:11px 14px; border-radius:12px;
+    background:#141c3d; color:var(--ink); border:1px solid rgba(154,166,208,.28);
+    font-size:13.5px; font-weight:700; text-align:left;
+  }
+  .study-fold-body { display:block; }
+
+  @media (max-width:640px) {
+    .study-fold-btn { display:flex; }
+    .study-fold-body:not(.open) { display:none; }
+  }
+    .study-fold-btn {
+    display:none; width:100%; justify-content:space-between; align-items:center;
+    margin:10px 0 8px; padding:11px 14px; border-radius:12px;
+    background:#141c3d; color:var(--ink); border:1px solid rgba(154,166,208,.28);
+    font-size:13.5px; font-weight:700; text-align:left;
+  }
+  .study-fold-body { display:block; }
+
+  @media (max-width:640px) {
+    .study-fold-btn { display:flex; }
+    .study-fold-body:not(.open) { display:none; }
+  }
+    
 </style>
 </head>
 <body>
@@ -560,7 +627,7 @@ const isBot = s => !!(S.pl[s] && (S.pl[s].uid === "npc" || S.px[s]));
 const orb = c => `style="--core:${c.core};--mid:${c.mid};--edge:${c.edge};--glow:${c.mid}"`;
 
 const LIMIT_MS = 20000;
-const EMOJIS = ["🧑‍🚀","🐱","🦊","🐼","🐸","🐶","🐯","🦁","👽","👻","🐰","🐻","🐧","🐙","🐥","💩"];
+const EMOJIS = ["🧑‍🚀","🐱","🦊","🐼","🐸","🐶","🐯","🦁","👽","👻","🐰","🐻","🐧","🐥","💩"];
 S.emoji = (() => {
   try { const v = localStorage.getItem("starEmoji"); if (EMOJIS.includes(v)) return v; } catch (e) {}
   return EMOJIS[0];
@@ -575,6 +642,17 @@ function studyHtml() {
       <div><b>${c.n}</b> (${c.spec}형)</div>
       <div class="mut" style="font-size:11px">${c.temp}</div>
     </div>`).join("");
+
+  function toggleStarCards(root = document) {
+  const body = root.querySelector("[data-stars-body]");
+  const btn = root.querySelector('[data-act="toggleStars"]');
+  if (!body || !btn) return;
+  const nextOpen = !body.classList.contains("open");
+  body.classList.toggle("open", nextOpen);
+  btn.setAttribute("aria-expanded", String(nextOpen));
+  const ico = btn.querySelector(".fold-ico");
+  if (ico) ico.textContent = nextOpen ? "▲ 접기" : "▼ 펼치기";
+}
 
   const cards = [0, 1].map(k => hotToCool.map(c => {
     const st = c.stars[k];
@@ -599,10 +677,22 @@ function studyHtml() {
         <span>표면온도 낮다 (차가움)</span>
       </div>
     </div>
-    <div class="cards2">${cards}</div>
+    <button type="button" class="study-fold-btn" data-act="toggleStars" aria-expanded="false">
+      <span>예시 별 카드 보기 (14개)</span>
+      <span class="fold-ico">▼ 펼치기</span>
+    </button>
+    <div class="study-fold-body" data-stars-body>
+      <button type="button" class="study-fold-btn" data-act="toggleStars" aria-expanded="false">
+      <span>예시 별 카드 보기 (14개)</span>
+      <span class="fold-ico">▼ 펼치기</span>
+    </button>
+    <div class="study-fold-body" data-stars-body>
+      <div class="cards2">${cards}</div>
+    </div>
+    </div>
   `;
 }
-
+  
 function updTimer() {
   const b = document.getElementById("tmb"), t = document.getElementById("tmt");
   if (!b) return;
@@ -900,7 +990,7 @@ function tick() {
   }
   drive();
   if (S.shown < done() && !S.timer) {
-    S.timer = setTimeout(() => { S.timer = null; S.shown++; tick(); }, 3800);
+    S.timer = setTimeout(() => { S.timer = null; S.shown++; tick(); }, 7000);
   }
   render();
 }
@@ -917,8 +1007,8 @@ function renderJoin() {
   $.innerHTML = `
     <div class="stack-lg">
       <div class="hero">
-        <h1>⭐별별별 눈치싸움⭐</h1>
-        <p class="mut" style="margin:4px 0 0">별의 표면온도와 색을 떠올리며 카드를 내는 14라운드 눈치싸움🙄 눈치 챙겨잇~!</p>
+        <h1>⭐별별별 눈치게임⭐</h1>
+        <p class="mut" style="margin:4px 0 0">별의 표면온도와 색을 떠올리며 카드를 내는 14라운드 눈치게임🙄 눈치 챙겨잇~!</p>
       </div>
       <div class="panel">
         <h2>게임 방법</h2>
@@ -1190,6 +1280,11 @@ $.addEventListener("click", e => {
   else if (a === "study") dlg.showModal();
   else if (a === "again") set(ref(db, `rooms/${S.code}/again/${S.slot}`), true).catch(() => msg("참가 표시를 하지 못했어요."));
   else if (a === "rematch") rematch();
+  else if (a === "again") set(ref(db, `rooms/${S.code}/again/${S.slot}`), true).catch(() => msg("참가 표시를 하지 못했어요."));
+  else if (a === "rematch") rematch();
+  else if (a === "toggleStars") toggleStarCards($);
+
+  
 });
 
 $.addEventListener("input", e => {
@@ -1248,6 +1343,10 @@ onValue(ref(db, ".info/serverTimeOffset"), sn => { S.off = sn.val() || 0; });
 const dlg = document.getElementById("study");
 dlg.innerHTML = `<div class="dlgh"><h2>✦ 별 공부하기</h2><button class="ghost" data-act="closeStudy">닫기</button></div>${studyHtml()}`;
 dlg.addEventListener("click", e => {
+  if (e.target.closest('[data-act="toggleStars"]')) {
+    toggleStarCards(dlg);
+    return;
+  }
   if (e.target === dlg || (e.target.dataset && e.target.dataset.act === "closeStudy")) dlg.close();
 });
 
