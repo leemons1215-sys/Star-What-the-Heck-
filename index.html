@@ -405,20 +405,25 @@ async function rematch() {
   try { await update(ref(db, `rooms/${S.code}`), u); } catch (e) { msg("새 게임을 열지 못했어요."); }
 }
 
-// 같은 색은 무효. 단독으로 낸 색이 없으면 점수는 "같은 부호의 다음 미션"으로 누적된다.
-// 수정: 누적은 항상 같은 부호끼리만 → 규칙 종류가 뒤집히거나 0점 라운드가 생기지 않음
+// 같은 색은 무효. 단독으로 낸 색이 없으면 점수를 + 또는 − 쪽 중 랜덤으로 누적하고,
+// 규칙 종류(뜨거운 별/차가운 별)는 누적까지 합친 점수의 부호로 정한다.
+// (미션 값으로 결정하므로 모든 화면에서 같은 결과가 나온다)
 function resolve(n) {
   const carry = { p:0, n:0 }, score = { 1:0, 2:0, 3:0, 4:0 }, res = [];
   const ms = S.meta.missions || [];
   for (let r = 0; r < n; r++) {
-    const m = ms[r], k = m > 0 ? "p" : "n", val = m + carry[k], cols = S.rev[r], cnt = {};
+    const m = ms[r], k0 = m > 0 ? "p" : "n", val = m + carry[k0], k = val > 0 ? "p" : "n", cols = S.rev[r], cnt = {};
     SL.forEach(s => (cnt[cols[s]] = (cnt[cols[s]] || 0) + 1));
     const u = SL.filter(s => cnt[cols[s]] === 1);
     let w = null;
+    carry[k0] = 0;
     if (u.length) {
       w = u.reduce((a, b) => ((k === "p" ? cols[b] > cols[a] : cols[b] < cols[a]) ? b : a));
-      score[w] += val; carry[k] = 0;
-    } else carry[k] = val;
+      score[w] += val;
+    } else {
+      const seed = Math.abs((ms[r] * 31 + (ms[(r + 1) % 14] || 7) * 17 + r * 13) % 100);
+      carry[seed < 50 ? "p" : "n"] += val;
+    }
     res.push({ m, k, val, w, cols, cnt });
   }
   return { score, res, carry };
@@ -631,7 +636,7 @@ function renderJoin() {
         <ul class="rules-list">
           <li><b>총 14라운드</b> 동안 매번 <b>−10점부터 +10점까지</b>의 미션이 랜덤으로 뜨고, <b>20초</b> 안에 별 카드를 한 장씩 골라 동시에 냅니다.</li>
           <li><b>+미션</b>은 가장 뜨거운 별을 낸 사람이 점수를 얻고, <b>−미션</b>은 가장 차가운 별을 낸 사람이 점수를 잃습니다.</li>
-          <li>같은 색깔의 카드는 <b>무효</b>가 됩니다. 단독으로 낸 색이 하나도 없으면 그 점수는 <b>같은 종류(+ 또는 −)의 다음 미션으로 누적</b>되고, 마지막 라운드의 누적 점수는 사라져요.</li>
+          <li>같은 색깔의 카드는 <b>무효</b>가 됩니다. 단독으로 낸 색이 하나도 없으면 그 점수는 <b>+ 또는 − 중 랜덤하게 다음 미션으로 누적</b>되고, 마지막 라운드의 누적 점수는 사라져요.</li>
           <li>색별 카드 <b>2장씩 총 14장</b>으로 끝까지 승부합니다.</li>
         </ul>
         <button class="ghost" data-act="study">✦ 별별 별 공부하기✒️</button>
@@ -729,7 +734,7 @@ function renderGame() {
       resContent = `<span class="bem">${emoOf(R.w)}</span><span>${nameOf(R.w)} <b>${R.val > 0 ? "+" : "−"}${Math.abs(R.val)}점!</b></span>`;
     } else {
       resClass = "round-res";
-      resContent = `<span>단독으로 낸 색이 없어서 점수가 다음 ${R.k === "p" ? "+" : "−"}미션으로 누적돼요!</span>`;
+      resContent = `<span>단독으로 낸 색이 없어서 점수가 다음 미션으로 누적돼요!</span>`;
     }
   } else if (S.px[S.slot]) resContent = `<span>자리를 비워 컴퓨터가 대행 중이에요. (관전 모드)</span>`;
   else if (S.sec[n] != null) resContent = `<span>카드를 제출했어요! 다른 참가자를 기다리는 중…</span>`;
