@@ -64,7 +64,6 @@
   }
   .join-controls { display:flex; flex-direction:column; align-items:center; gap:14px; width:100%; }
 
-  /* 방 생성 코드 선표시 오버레이 */
   /* 방 생성 4칸 코드 표시 */
   .code-slot {
     width:clamp(48px, 4.6vw, 60px); height:clamp(56px, 5.6vw, 70px);
@@ -78,7 +77,7 @@
     box-shadow:0 0 14px rgba(91,140,255,.45);
   }
 
-  /* 대기실: 1:2 2열 (내 캐릭터 | 캐릭터 목록, 순서는 반대) */
+  /* 대기실: 1:2 2열 (내 캐릭터 | 캐릭터 목록) */
   .lobby-char-grid {
     display:grid; grid-template-columns:1fr 2fr; gap:20px; align-items:center;
     margin-top:16px;
@@ -124,7 +123,7 @@
   .codebox { display:flex; gap:10px; align-items:center; justify-content:center; }
   .dg { width:clamp(48px, 4.6vw, 60px); height:clamp(56px, 5.6vw, 70px); font-size:clamp(24px, 2.5vw, 32px); padding:0; letter-spacing:0; }
 
-  /* 게임 화면: 넉넉한 세로 간격 */
+  /* 게임 화면 */
   .game-wrap { display:flex; flex-direction:column; gap:16px; }
   .top { display:flex; justify-content:space-between; align-items:center; gap:12px; padding-right:126px; }
   .top h2 { margin:0; }
@@ -136,7 +135,6 @@
   .scores b { display:block; font-size:clamp(16px, 1.45vw, 20px); margin-top:2px; }
   .scores .me { outline:2px solid var(--acc); }
 
-  /* 미션: 밑줄 제거, 무효 문구 삭제, 적당한 글꼴 크기 */
   .mission {
     display:flex; align-items:center; gap:15px; padding:11px 18px; border-radius:15px;
     border:1.5px solid #475896; background:rgba(16,26,64,.92);
@@ -149,7 +147,6 @@
   .mission b { font-size:clamp(14.5px, 1.3vw, 18px); line-height:1.35; display:block; color:#fff; }
   .mission small { color:var(--mut); display:block; font-size:clamp(12px, 1vw, 13.5px); margin-top:3px; }
 
-  /* 라운드 결과: 공간 활용해 크게 표시 */
   .round-res {
     display:flex; align-items:center; justify-content:center; gap:14px;
     min-height:60px; padding:12px 20px; border-radius:14px;
@@ -206,7 +203,7 @@
   .tag { font-size:10px; background:#3a2030; color:#ffb3c0; border-radius:7px; padding:0 5px; line-height:1.3; }
   .win .face.front { box-shadow:0 0 24px 6px var(--c), inset 0 0 18px var(--c); }
 
-  /* 내 패 랙: 세로형 카드 (aspect-ratio: 3/4) */
+  /* 내 패 랙 */
   .rack-area { display:flex; flex-direction:column; gap:14px; max-width:780px; width:100%; margin:4px auto 0; }
   .rack { display:grid; grid-template-columns:repeat(7,1fr); gap:10px; }
   .tile {
@@ -293,7 +290,7 @@
   .fin .crown { font-size:58px; }
   .winner { font-size:25px; font-weight:800; margin:8px 0; }
   .rank.big div { font-size:18px; padding:12px 16px; }
-  .rank .top { outline:2px solid #F4D03F; box-shadow:0 0 20px rgba(244,208,63,.35); }
+  .rank .first { outline:2px solid #F4D03F; box-shadow:0 0 20px rgba(244,208,63,.35); }
 
   #sky { position:fixed; inset:0; z-index:0; pointer-events:none; }
   #fx { position:fixed; inset:0; z-index:20; pointer-events:none; }
@@ -483,17 +480,6 @@ const SpaceBGM = (() => {
 
   return { toggle, updateBtn };
 })();
-  // 첫 사용자 상호작용 시 자동 시작
-  const autoBoot = () => {
-    if (!running && !muted) start();
-    removeEventListener("pointerdown", autoBoot);
-    removeEventListener("keydown", autoBoot);
-  };
-  addEventListener("pointerdown", autoBoot, { once: true });
-  addEventListener("keydown", autoBoot, { once: true });
-
-  return { toggle, updateBtn };
-})();
 
 document.getElementById("bgmBtn").addEventListener("click", e => {
   e.stopPropagation();
@@ -667,28 +653,28 @@ async function rematch() {
   try { await update(ref(db, `rooms/${S.code}`), u); } catch (e) { msg("새 게임을 열지 못했어요."); }
 }
 
+// 같은 색은 무효. 모두 무효면 점수를 + 또는 − 쪽으로 누적하고,
+// 규칙 종류(뜨거운 별/차가운 별)는 누적까지 합친 점수의 부호로 정한다.
 function resolve(n) {
   const carry = { p:0, n:0 }, score = { 1:0, 2:0, 3:0, 4:0 }, res = [];
   const ms = S.meta.missions || [];
   for (let r = 0; r < n; r++) {
-    const m = ms[r], k = m > 0 ? "p" : "n", val = m + carry[k], cols = S.rev[r], cnt = {};
+    const m = ms[r], k0 = m > 0 ? "p" : "n", val = m + carry[k0], k = val > 0 ? "p" : "n", cols = S.rev[r], cnt = {};
     SL.forEach(s => (cnt[cols[s]] = (cnt[cols[s]] || 0) + 1));
     const u = SL.filter(s => cnt[cols[s]] === 1);
     let w = null;
     if (u.length) {
       w = u.reduce((a, b) => ((k === "p" ? cols[b] > cols[a] : cols[b] < cols[a]) ? b : a));
-      score[w] += val; carry[k] = 0;
+      score[w] += val; carry[k0] = 0;
     } else {
-      carry[k] = 0;
-      // 같은 부호뿐 아니라 + / - 중 랜덤하게 누적
+      carry[k0] = 0;
+      // 같은 부호뿐 아니라 + / - 중 랜덤하게 누적 (모든 화면에서 같은 결과가 나오도록 미션 값으로 결정)
       const seed = Math.abs((ms[r] * 31 + (ms[(r + 1) % 14] || 7) * 17 + r * 13) % 100);
       const target = seed < 50 ? "p" : "n";
       carry[target] += val;
     }
     res.push({ m, k, val, w, cols, cnt });
   }
-  return { score, res, carry };
-}
   return { score, res, carry };
 }
 
@@ -831,10 +817,13 @@ async function submit() {
   if (S.sel == null || S.sec[cur] != null || S.px[S.slot]) return;
   const c = S.sel;
   try {
+    // 같은 색은 두 장까지만: 사용 표시를 먼저 남기고, 남기지 못하면 제출하지 않는다
     const first = (usedCnt(S.slot, cur)[c] || 0) + 1;
+    let ok = false;
     for (const k of [first, 3 - first]) {
-      try { await set(ref(db, `rooms/${S.code}/used/${S.slot}/${c}/${k}`), String(cur)); break; } catch (e) {}
+      try { await set(ref(db, `rooms/${S.code}/used/${S.slot}/${c}/${k}`), String(cur)); ok = true; break; } catch (e) {}
     }
+    if (!ok) { msg("이 색 카드는 이미 두 장을 모두 썼어요."); return; }
     await set(ref(db, `rooms/${S.code}/sec/${S.slot}/${cur}`), c);
     await set(ref(db, `rooms/${S.code}/sub/${cur}/${S.slot}`), true);
   } catch (e) { msg("카드를 내지 못했어요."); }
@@ -1024,8 +1013,9 @@ function renderGame() {
   if (S.shown >= 14) return renderEnd();
   const r = reveal ? S.shown : n;
   const { score, res, carry } = resolve(reveal ? S.shown + 1 : n);
-  const m = S.meta.missions[r], k = m > 0 ? "p" : "n";
-  const val = reveal ? res[r].val : m + carry[k], R = reveal ? res[r] : null;
+  const m = S.meta.missions[r], k0 = m > 0 ? "p" : "n";
+  const val = reveal ? res[r].val : m + carry[k0], R = reveal ? res[r] : null;
+  const k = val > 0 ? "p" : "n";
 
   const scoreHtml = SL.map(s =>
     `<div class="${s === S.slot ? "me" : ""}">${nmOf(s)}<b>${score[s]}</b></div>`
@@ -1156,7 +1146,7 @@ function renderEnd() {
       </div>
       <div class="panel rank big">
         ${order.map((s, i) => `
-          <div class="${score[s] === top ? "top" : ""}">
+          <div class="${score[s] === top ? "first" : ""}">
             <span>${medal[i]} ${nmOf(s)}${s === S.slot ? " (나)" : ""}</span>
             <b>${score[s]}점</b>
           </div>`).join("")}
