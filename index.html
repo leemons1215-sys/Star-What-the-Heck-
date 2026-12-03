@@ -65,19 +65,17 @@
   .join-controls { display:flex; flex-direction:column; align-items:center; gap:14px; width:100%; }
 
   /* 방 생성 코드 선표시 오버레이 */
-  .created-overlay {
-    position:fixed; inset:0; z-index:40;
-    display:flex; align-items:center; justify-content:center; padding:20px;
-    background:rgba(3,6,22,.82); backdrop-filter:blur(6px);
+  /* 방 생성 4칸 코드 표시 */
+  .code-slot {
+    width:clamp(48px, 4.6vw, 60px); height:clamp(56px, 5.6vw, 70px);
+    display:flex; align-items:center; justify-content:center;
+    background:#0e1636; border:2px solid var(--line); border-radius:12px;
+    font-size:clamp(24px, 2.5vw, 32px); font-weight:800; color:var(--mut);
+    transition:border-color .2s, color .2s, box-shadow .2s;
   }
-  .created-card {
-    max-width:420px; width:100%; text-align:center; padding:28px 24px;
-    border-radius:20px; background:#0d163d; border:2px solid var(--acc);
-    box-shadow:0 20px 50px rgba(0,0,0,.65);
-  }
-  .created-code {
-    font-size:52px; font-weight:900; letter-spacing:.22em; color:#fff;
-    margin:10px 0;
+  .code-slot.filled {
+    border-color:var(--acc); color:#fff;
+    box-shadow:0 0 14px rgba(91,140,255,.45);
   }
 
   /* 대기실: 1:2 2열 (내 캐릭터 | 캐릭터 목록, 순서는 반대) */
@@ -316,7 +314,6 @@
 <canvas id="sky"></canvas><canvas id="fx"></canvas><dialog id="study"></dialog>
 <button class="bgm-btn" id="bgmBtn" type="button" aria-pressed="false">🔇 우주 BGM</button>
 <div id="app"></div>
-<div id="createdNotice"></div>
 <div class="toast" id="toast" role="status"></div>
 
 <script type="module">
@@ -335,64 +332,108 @@ const app = initializeApp({
 });
 const auth = getAuth(app), db = getDatabase(app);
 
-// ---------- 우주 앰비언트 BGM (Web Audio API) ----------
+/// ---------- 가디언즈 오브 갤럭시 느낌 레트로 펑크 우주 BGM ----------
 const SpaceBGM = (() => {
-  let ctx = null, master = null, running = false, muted = false, chordTimer = null, sparkleTimer = null;
-  const chords = [
-    [130.81, 196.00, 246.94, 293.66], // Cmaj9 (C3, G3, B3, D4)
-    [110.00, 164.81, 220.00, 261.63], // Am7   (A2, E3, A3, C4)
-    [87.31,  130.81, 174.61, 220.00], // Fmaj7 (F2, C3, F3, A3)
-    [98.00,  146.83, 196.00, 246.94]  // G6    (G2, D3, G3, B3)
+  let ctx = null, master = null, running = false, muted = false, stepTimer = null, step = 0;
+  const BPM = 114;
+  const STEP_MS = (60 / BPM / 4) * 1000; // 16분음표 간격
+
+  // Am7 -> Fmaj7 -> Cmaj7 -> E7 (레트로 스페이스 펑크 진행)
+  const prog = [
+    { bass:[110.00, 110.00, 130.81, 146.83], chord:[220.00, 261.63, 329.63, 392.00], lead:[523.25, 659.25, 783.99, 659.25] },
+    { bass:[87.31,  87.31,  110.00, 130.81], chord:[174.61, 220.00, 261.63, 329.63], lead:[523.25, 587.33, 659.25, 783.99] },
+    { bass:[130.81, 130.81, 146.83, 164.81], chord:[261.63, 329.63, 392.00, 493.88], lead:[659.25, 783.99, 987.77, 783.99] },
+    { bass:[82.41,  82.41,  98.00,  110.00], chord:[164.81, 207.65, 246.94, 293.66], lead:[659.25, 830.61, 987.77, 1174.66] }
   ];
-  const bells = [523.25, 587.33, 659.25, 783.99, 987.77, 1046.50, 1174.66];
-  let idx = 0;
 
-  function playPad(freqs) {
-    if (!ctx || !running) return;
-    const now = ctx.currentTime;
-    const filter = ctx.createBiquadFilter();
-    filter.type = "lowpass";
-    filter.frequency.setValueAtTime(520, now);
-    filter.frequency.linearRampToValueAtTime(880, now + 3.5);
-    filter.frequency.linearRampToValueAtTime(460, now + 7.5);
-    filter.connect(master);
+  function kick(t) {
+    const osc = ctx.createOscillator(), g = ctx.createGain();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(135, t);
+    osc.frequency.exponentialRampToValueAtTime(42, t + 0.14);
+    g.gain.setValueAtTime(0.24, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
+    osc.connect(g); g.connect(master);
+    osc.start(t); osc.stop(t + 0.17);
+  }
 
-    freqs.forEach((f, i) => {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = i === 0 ? "sine" : "triangle";
-      osc.frequency.setValueAtTime(f, now);
-      osc.detune.setValueAtTime((i - 1.5) * 6, now);
+  function hat(t, open = false) {
+    const len = Math.floor(ctx.sampleRate * (open ? 0.14 : 0.04));
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+    const src = ctx.createBufferSource(), hp = ctx.createBiquadFilter(), g = ctx.createGain();
+    src.buffer = buf;
+    hp.type = "highpass"; hp.frequency.value = 7500;
+    g.gain.setValueAtTime(open ? 0.06 : 0.045, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + (open ? 0.14 : 0.04));
+    src.connect(hp); hp.connect(g); g.connect(master);
+    src.start(t);
+  }
 
-      gain.gain.setValueAtTime(0.0001, now);
-      gain.gain.linearRampToValueAtTime(i === 0 ? 0.09 : 0.045, now + 2.4);
-      gain.gain.setValueAtTime(i === 0 ? 0.09 : 0.045, now + 5.2);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + 8.2);
+  function bassNote(t, f, dur = 0.18) {
+    const osc = ctx.createOscillator(), flt = ctx.createBiquadFilter(), g = ctx.createGain();
+    osc.type = "sawtooth";
+    osc.frequency.setValueAtTime(f, t);
+    flt.type = "lowpass";
+    flt.frequency.setValueAtTime(680, t);
+    flt.frequency.exponentialRampToValueAtTime(220, t + dur);
+    g.gain.setValueAtTime(0.13, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    osc.connect(flt); flt.connect(g); g.connect(master);
+    osc.start(t); osc.stop(t + dur + 0.02);
+  }
 
-      osc.connect(gain);
-      gain.connect(filter);
-      osc.start(now);
-      osc.stop(now + 8.4);
+  function chordStab(t, freqs) {
+    freqs.forEach(f => {
+      const osc = ctx.createOscillator(), flt = ctx.createBiquadFilter(), g = ctx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(f, t);
+      flt.type = "bandpass"; flt.frequency.value = 950;
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.linearRampToValueAtTime(0.035, t + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.24);
+      osc.connect(flt); flt.connect(g); g.connect(master);
+      osc.start(t); osc.stop(t + 0.26);
     });
   }
 
-  function playSparkle() {
+  function leadBlip(t, f) {
+    const osc = ctx.createOscillator(), g = ctx.createGain();
+    osc.type = "square";
+    osc.frequency.setValueAtTime(f, t);
+    g.gain.setValueAtTime(0.028, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
+    osc.connect(g); g.connect(master);
+    osc.start(t); osc.stop(t + 0.15);
+  }
+
+  function tickStep() {
     if (!ctx || !running || muted) return;
-    const now = ctx.currentTime;
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    const f = bells[Math.floor(Math.random() * bells.length)];
-    osc.type = "sine";
-    osc.frequency.setValueAtTime(f, now);
+    const t = ctx.currentTime + 0.02;
+    const bar = Math.floor(step / 16) % prog.length;
+    const s = step % 16;
+    const cur = prog[bar];
 
-    gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.linearRampToValueAtTime(0.032, now + 0.08);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + 2.6);
+    // 포온더플로어 디스코 킥 + 엇박 하이햇
+    if (s % 4 === 0) kick(t);
+    if (s % 4 === 2) hat(t, s === 10);
+    else if (s % 2 === 1) hat(t, false);
 
-    osc.connect(gain);
-    gain.connect(master);
-    osc.start(now);
-    osc.stop(now + 2.7);
+    // 펑키 옥타브 베이스라인
+    const bMap = { 0:0, 3:0, 4:0, 6:1, 8:2, 10:2, 12:3, 14:1 };
+    if (bMap[s] !== undefined) {
+      const oct = (s === 3 || s === 10 || s === 14) ? 2 : 1;
+      bassNote(t, cur.bass[bMap[s]] * oct);
+    }
+
+    // 엇박 레트로 신스 코드 스탭
+    if (s === 2 || s === 6 || s === 10 || s === 14) chordStab(t, cur.chord);
+
+    // 반짝이는 레트로 아케이드 리드
+    if (s % 2 === 0) leadBlip(t, cur.lead[(s / 2) % cur.lead.length]);
+
+    step++;
   }
 
   function updateBtn() {
@@ -411,21 +452,14 @@ const SpaceBGM = (() => {
       if (!AC) return;
       ctx = new AC();
       master = ctx.createGain();
-      master.gain.value = 0.7;
+      master.gain.value = 0.65;
       master.connect(ctx.destination);
     }
     if (ctx.state === "suspended") ctx.resume();
     if (!running) {
       running = true;
-      playPad(chords[idx % chords.length]);
-      idx++;
-      chordTimer = setInterval(() => {
-        playPad(chords[idx % chords.length]);
-        idx++;
-      }, 7200);
-      sparkleTimer = setInterval(() => {
-        if (Math.random() < 0.75) playSparkle();
-      }, 2100);
+      tickStep();
+      stepTimer = setInterval(tickStep, STEP_MS);
     }
     updateBtn();
   }
@@ -436,11 +470,19 @@ const SpaceBGM = (() => {
       start();
     } else {
       muted = !muted;
-      if (master && ctx) master.gain.setTargetAtTime(muted ? 0 : 0.7, ctx.currentTime, 0.15);
+      if (master && ctx) master.gain.setTargetAtTime(muted ? 0 : 0.65, ctx.currentTime, 0.1);
       updateBtn();
     }
   }
 
+  const autoBoot = () => {
+    if (!running && !muted) start();
+  };
+  addEventListener("pointerdown", autoBoot, { once: true });
+  addEventListener("keydown", autoBoot, { once: true });
+
+  return { toggle, updateBtn };
+})();
   // 첫 사용자 상호작용 시 자동 시작
   const autoBoot = () => {
     if (!running && !muted) start();
@@ -532,7 +574,7 @@ const isBot = s => !!(S.pl[s] && (S.pl[s].uid === "npc" || S.px[s]));
 const orb = c => `style="--core:${c.core};--mid:${c.mid};--edge:${c.edge};--glow:${c.mid}"`;
 
 const LIMIT_MS = 20000;
-const EMOJIS = ["🧑‍🚀","🐱","🦊","🐼","🐸","🐶","🐯","🦁","👽","👻","🐰","🐻","🐧","🐙","🦄"];
+const EMOJIS = ["🧑‍🚀","🐱","🦊","🐼","🐸","🐶","🐯","🦁","👽","👻","🐰","🐻","🐧","🐙","🐥","💩"];
 S.emoji = (() => {
   try { const v = localStorage.getItem("starEmoji"); if (EMOJIS.includes(v)) return v; } catch (e) {}
   return EMOJIS[0];
@@ -548,7 +590,7 @@ function studyHtml() {
       <div class="mut" style="font-size:11px">${c.temp}</div>
     </div>`).join("");
 
-  const cards = [0, 1].map(k => COLORS.slice(1).map(c => {
+  const cards = [0, 1].map(k => hotToCool.map(c => {
     const st = c.stars[k];
     return `<div class="sc2" style="--c:${c.c}">
       <div class="orb" ${orb(c)}></div>
@@ -627,8 +669,9 @@ async function rematch() {
 
 function resolve(n) {
   const carry = { p:0, n:0 }, score = { 1:0, 2:0, 3:0, 4:0 }, res = [];
+  const ms = S.meta.missions || [];
   for (let r = 0; r < n; r++) {
-    const m = S.meta.missions[r], k = m > 0 ? "p" : "n", val = m + carry[k], cols = S.rev[r], cnt = {};
+    const m = ms[r], k = m > 0 ? "p" : "n", val = m + carry[k], cols = S.rev[r], cnt = {};
     SL.forEach(s => (cnt[cols[s]] = (cnt[cols[s]] || 0) + 1));
     const u = SL.filter(s => cnt[cols[s]] === 1);
     let w = null;
@@ -636,25 +679,31 @@ function resolve(n) {
       w = u.reduce((a, b) => ((k === "p" ? cols[b] > cols[a] : cols[b] < cols[a]) ? b : a));
       score[w] += val; carry[k] = 0;
     } else {
-      carry[k] = val;
+      carry[k] = 0;
+      // 같은 부호뿐 아니라 + / - 중 랜덤하게 누적
+      const seed = Math.abs((ms[r] * 31 + (ms[(r + 1) % 14] || 7) * 17 + r * 13) % 100);
+      const target = seed < 50 ? "p" : "n";
+      carry[target] += val;
     }
     res.push({ m, k, val, w, cols, cnt });
   }
   return { score, res, carry };
 }
+  return { score, res, carry };
+}
 
 function showCreatedCodeThenEnter(code, slot) {
-  $notice.innerHTML = `
-    <div class="created-overlay" role="dialog" aria-live="polite">
-      <div class="created-card">
-        <div class="mut">방이 만들어졌어요!</div>
-        <div class="created-code">${code}</div>
-        <p class="mut" style="margin:6px 0 0">잠시 후 대기실로 이동합니다…</p>
-      </div>
-    </div>
-  `;
+  const slots = document.querySelectorAll("#createdSlots .code-slot");
+  const btn = document.querySelector('[data-act="create"]');
+  if (btn) btn.disabled = true;
+  if (slots.length === 4) {
+    code.split("").forEach((ch, i) => {
+      slots[i].textContent = ch;
+      slots[i].classList.add("filled");
+    });
+  }
+  msg(`방 코드 ${code}가 생성되었어요! 잠시 후 입장합니다.`);
   setTimeout(() => {
-    $notice.innerHTML = "";
     enter(code, slot);
   }, 1300);
 }
@@ -766,11 +815,13 @@ async function start() {
       n++;
       await set(ref(db, `rooms/${S.code}/players/${s}`), { uid:"npc", name:`컴퓨터${n}`, emoji:"🤖" });
     }
-    const ms = [1,2,3,4,5,6,7,8,-1,-2,-3,-4,-5,-6];
-    for (let i = ms.length - 1; i > 0; i--) {
+    // -10점 ~ +10점(0 제외) 풀에서 매 게임 랜덤 14장 추출 및 셔플
+    const pool = [-10,-9,-8,-7,-6,-5,-4,-3,-2,-1,1,2,3,4,5,6,7,8,9,10];
+    for (let i = pool.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
-      [ms[i], ms[j]] = [ms[j], ms[i]];
+      [pool[i], pool[j]] = [pool[j], pool[i]];
     }
+    const ms = pool.slice(0, 14);
     await update(ref(db, `rooms/${S.code}/meta`), { phase:"play", missions:ms });
   } catch (e) { msg("시작하지 못했어요. 다시 눌러 주세요."); }
 }
@@ -883,18 +934,24 @@ function renderJoin() {
       <div class="panel">
         <h2>게임 방법</h2>
         <ul class="rules-list">
-          <li><b>총 14라운드</b> 동안 매번 미션이 뜨고, <b>20초</b> 안에 별 카드를 한 장씩 골라 동시에 냅니다.</li>
+          <li><b>총 14라운드</b> 동안 매번 <b>−10점부터 +10점까지</b>의 미션이 랜덤으로 뜨고, <b>20초</b> 안에 별 카드를 한 장씩 골라 동시에 냅니다.</li>
           <li><b>+미션</b>은 가장 뜨거운 별을 낸 사람이 점수를 얻고, <b>−미션</b>은 가장 차가운 별을 낸 사람이 점수를 잃습니다.</li>
-          <li>같은 색깔의 카드는 <b>무효</b>가 되며, 모두 무효가 된 라운드는 점수가 <b>같은 부호의 다음 미션으로 누적</b>됩니다.</li>
+          <li>같은 색깔의 카드는 <b>무효</b>가 되며, 모두 무효가 된 라운드는 점수가 <b>다음 미션으로 누적</b>됩니다.</li>
           <li>색별 카드 <b>2장씩 총 14장</b>으로 끝까지 승부합니다.</li>
         </ul>
-        <button class="ghost" data-act="study">✦ 별별 별 공부하기✏️</button>
+        <button class="ghost" data-act="study">✦ 별별 별 공부하기✒️</button>
       </div>
       <div class="two-col">
         <div class="panel join-box">
           <h2>방 만들기</h2>
-          <p class="mut" style="margin:0">4자리 방 코드가 생성되면 먼저 확인한 뒤 대기실로 이동합니다.</p>
+          <p class="mut" style="margin:0">버튼을 누르면 아래 4칸에 방 코드가 생성된 뒤 대기실로 이동합니다.</p>
           <div class="join-controls">
+            <div class="codebox" id="createdSlots" aria-label="생성된 방 코드">
+              <div class="code-slot">?</div>
+              <div class="code-slot">?</div>
+              <div class="code-slot">?</div>
+              <div class="code-slot">?</div>
+            </div>
             <button data-act="create">✦ 방 만들기</button>
           </div>
         </div>
@@ -905,7 +962,7 @@ function renderJoin() {
             <div class="codebox">
               ${[0,1,2,3].map(i => `<input class="dg" maxlength="1" inputmode="numeric" data-i="${i}" aria-label="방 코드 ${i + 1}번째 숫자">`).join("")}
             </div>
-            <button data-act="join">✦ 입장</button>
+            <button data-act="join">입장</button>
           </div>
         </div>
       </div>
@@ -979,7 +1036,7 @@ function renderGame() {
       <div class="mv">${val > 0 ? "+" : "−"}${Math.abs(val)}</div>
       <div>
         <b>${k === "p" ? "가장 뜨거운 별을 낸 사람이 점수를 얻어요!" : "가장 차가운 별을 낸 사람이 점수를 잃어요!"}</b>
-        ${!reveal && val !== m ? `<small>이전 무효 라운드의 이월 점수가 합산되었어요.</small>` : ""}
+        ${!reveal && val !== m ? `<small>이전 무효 라운드의 누적 점수가 합산되었어요.</small>` : ""}
       </div>
     </div>
   `;
@@ -991,7 +1048,7 @@ function renderGame() {
       resContent = `<span class="bem">${S.pl[R.w].emoji || "⭐"}</span><span>${S.pl[R.w].name} <b>${R.val > 0 ? "+" : "−"}${Math.abs(R.val)}점!</b></span>`;
     } else {
       resClass = "round-res";
-      resContent = `<span>모두 같은 색이라 점수가 다음 ${R.k === "p" ? "보너스(+)" : "페널티(−)"} 미션으로 이월돼요!</span>`;
+      resContent = `<span>모두 같은 색이라 점수가 다음 미션으로 누적돼요!</span>`;
     }
   } else if (S.px[S.slot]) {
     resContent = `<span>자리를 비워 컴퓨터가 대행 중이에요. (관전 모드)</span>`;
